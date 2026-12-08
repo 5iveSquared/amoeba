@@ -1,0 +1,10 @@
+{
+  "name": "amoeba",
+  "displayName": "Amoeba",
+  "version": "0.3.0",
+  "description": "Work with your Amoeba books from Claude: what needs you, month-end close.",
+  "author": {
+    "name": "5ive Squared"
+  },
+  "license": "MIT"
+}

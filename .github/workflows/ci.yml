@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (typecheck + vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      #
+      # DECISION: the frontend lint step is intentionally NOT part of CI.
+      #
+      # `npm run lint` runs `next lint`, which is deprecated in Next 15. There
+      # is no eslint dependency, no eslint binary and no eslint config anywhere
+      # in this repo, so the script does not currently lint — it drops into an
+      # interactive "How would you like to configure ESLint?" prompt, which
+      # would hang the runner rather than fail it.
+      #
+      # Standing this up is its own piece of work, not a line in this file: add
+      # `eslint` + `eslint-config-next` to devDependencies, migrate with
+      # `npx @next/codemod@canary next-lint-to-eslint-cli .`, commit the config,
+      # then triage the first-ever lint run across the whole tree. Until that
+      # lands, `npm run typecheck` is the frontend static gate.
+      - run: npx vitest run
+
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -e './backend[test]'
+      - run: ruff check backend/src
+      # `backend/tests/conftest.py` builds its own throwaway cluster with
+      # initdb/pg_ctl/createdb rather than connecting to a server, so this job
+      # needs the PostgreSQL *binaries* on PATH — a `services: postgres`
+      # container would sit unused. ubuntu-latest ships PostgreSQL 16.
+      # Found rather than hard-coded: `ubuntu-latest` moved from 24.04 (which
+      # shipped /usr/lib/postgresql/16) to 26.04, and a fixed path broke every
+      # run. The newest installed server is used, it is installed from apt if
+      # the image has none, and anything below 16 fails (migration 0022 needs
+      # PostgreSQL 16 membership-option columns).
+      - name: Put PostgreSQL 16+ server binaries on PATH
+        run: |
+          pg_bin() { ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1; }
+          dir="$(pg_bin)"
+          if [ -z "$dir" ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q postgresql
+            dir="$(pg_bin)"
+          fi
+          version="$(basename "$(dirname "$dir")")"
+          if [ "${version%%.*}" -lt 16 ]; then
+            echo "::error::PostgreSQL 16+ required, found $version at $dir"
+            exit 1
+          fi
+          echo "Using PostgreSQL $version from $dir"
+          echo "$dir" >> "$GITHUB_PATH"
+      - name: Verify the PostgreSQL harness binaries resolve
+        run: initdb --version && pg_ctl --version && createdb --version
+      # The harness skips instead of erroring when it cannot build a cluster.
+      # AMOEBA_REQUIRE_DATABASE_TESTS=1 turns those skips back into hard
+      # failures, so an infrastructure regression cannot hide as a wall of
+      # skips in CI.
+      - name: pytest
+        working-directory: backend
+        env:
+          AMOEBA_REQUIRE_DATABASE_TESTS: '1'
+        run: python -m pytest tests -q

@@ -1,0 +1,16 @@
+{
+  "name": "amoeba",
+  "owner": {
+    "name": "5ive Squared"
+  },
+  "metadata": {
+    "description": "Amoeba's Claude plugin: skills for working with your books."
+  },
+  "plugins": [
+    {
+      "name": "amoeba",
+      "source": "./plugins/amoeba",
+      "description": "Work with your Amoeba books from Claude: what needs you, month-end close."
+    }
+  ]
+}

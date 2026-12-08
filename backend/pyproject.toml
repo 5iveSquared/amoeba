@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amoeba-backend"
+version = "0.1.0"
+description = "Amoeba FastAPI backend, MCP server and CLI"
+license = "AGPL-3.0-only"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.116,<1",
+  "uvicorn[standard]>=0.35,<1",
+  "pydantic-settings>=2.10,<3",
+  "sqlalchemy[asyncio]>=2.0,<3",
+  "asyncpg>=0.30,<1",
+  "PyJWT[crypto]>=2.10,<3",
+  "httpx>=0.28,<1",
+  "psycopg2-binary>=2.9,<3",
+  "PyYAML>=6,<7",
+  "google-cloud-storage>=2.18,<4",
+  "anthropic>=0.43,<1",
+  "python-multipart>=0.0.9,<1",
+  "mcp>=2.3,<3",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8,<10",
+  "pytest-asyncio>=1.1,<2",
+  "ruff>=0.14,<0.15",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+# Start from the rules the tree already satisfies, so CI is enforceable on day
+# one rather than landing red. Deferred until a tree-wide cleanup pass, each
+# currently violated too widely to fix inside one task:
+#   I    import sorting  (30 files)
+#   UP   pyupgrade       (28 sites, mostly Optional[X] in schemas/connectors.py)
+select = ["E", "F", "B"]
+ignore = [
+  # 219 sites. `line-length` above still documents the target for the
+  # formatter; enforcing it as a lint error is a separate cleanup.
+  "E501",
+  # `Depends(...)` / `Query(...)` in a parameter default is the FastAPI idiom,
+  # not the mutable-default bug B008 is written to catch.
+  "B008",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Known-bad imports owned by other in-flight tasks. Delete each entry as the
+# owning change lands, rather than switching the rule off tree-wide.
+"**/endpoints/invoices.py" = ["F401"]
+"**/endpoints/orders.py" = ["F401"]
+"**/endpoints/vendor_bills.py" = ["F401"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

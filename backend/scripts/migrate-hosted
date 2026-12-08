@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Apply supabase/migrations to a hosted database — production included —
+# through the same runner the local cluster and the test harness use, so the
+# tracking table stays truthful and a changed migration is caught by digest.
+#
+#   AMOEBA_MIGRATE_DATABASE_URL=... backend/scripts/migrate-hosted --dry-run
+#   AMOEBA_MIGRATE_DATABASE_URL=... AMOEBA_TOKEN_ENCRYPTION_KEY=... backend/scripts/migrate-hosted
+#
+# The URL may be the application's own asyncpg form (`postgresql+asyncpg://…?ssl=…`);
+# it is translated for psycopg2. It is read from the environment and never printed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec .venv/bin/python - "$@" <<'PYTHON'
+import os
+import sys
+import urllib.parse as urlparse
+from pathlib import Path
+
+sys.path.insert(0, str(Path("src").resolve()))
+
+import psycopg2
+
+from amoeba_migrate.migrations import apply_migrations, discover_migrations
+
+dry_run = "--dry-run" in sys.argv[1:]
+raw = os.environ.get("AMOEBA_MIGRATE_DATABASE_URL", "")
+if not raw:
+    sys.exit("Set AMOEBA_MIGRATE_DATABASE_URL.")
+
+parts = urlparse.urlsplit(raw.replace("postgresql+asyncpg://", "postgresql://", 1))
+query = [(k, v) for k, v in urlparse.parse_qsl(parts.query) if k != "ssl"]
+if not any(k == "sslmode" for k, _ in query):
+    query.append(("sslmode", "require"))
+dsn = urlparse.urlunsplit(parts._replace(query=urlparse.urlencode(query)))
+
+directory = Path("..", "supabase", "migrations").resolve()
+connection = psycopg2.connect(dsn)
+try:
+    if dry_run:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT number, sha256 FROM amoeba._schema_migrations")
+            applied = dict(cursor.fetchall())
+        discovered = discover_migrations(directory)
+        pending = [m.number for m in discovered if m.number not in applied]
+        # A recorded migration whose file has since changed makes the real run
+        # stop partway; say so before anything is applied.
+        changed = [m.number for m in discovered if m.number in applied and applied[m.number] != m.sha256]
+        print("pending: " + (", ".join(f"{n:04d}" for n in pending) or "none"))
+        print("changed since applied: " + (", ".join(f"{n:04d}" for n in changed) or "none"))
+    else:
+        done = apply_migrations(connection, directory)
+        print("applied: " + (", ".join(f"{n:04d}" for n in done) or "none"))
+finally:
+    connection.close()
+PYTHON

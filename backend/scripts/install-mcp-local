@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Install (or refresh) a copy of the backend on the internal disk for the
+# Claude desktop app to launch as its `amoeba` MCP server.
+#
+# The desktop app starts MCP servers without passing on its own macOS
+# privacy permissions, so a server that lives on an external volume is
+# refused with "Operation not permitted". A plain (non-editable) install
+# under ~/.local/share copies everything the server runs off that volume.
+# Re-run this after changing backend code.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target="${AMOEBA_MCP_HOME:-$HOME/.local/share/amoeba-mcp}"
+if [ ! -x "$target/venv/bin/python" ]; then
+  for candidate in python3.13 python3.12 python3.11 python3; do
+    if command -v "$candidate" >/dev/null 2>&1 &&
+        "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+      "$candidate" -m venv "$target/venv"
+      break
+    fi
+  done
+  [ -x "$target/venv/bin/python" ] || { echo "Python 3.11 or newer is required." >&2; exit 1; }
+fi
+"$target/venv/bin/pip" install --quiet --upgrade pip
+"$target/venv/bin/pip" install --quiet --force-reinstall --no-deps .
+"$target/venv/bin/pip" install --quiet .
+echo "Installed. Command for claude_desktop_config.json: $target/venv/bin/python -m amoeba_api.mcp"

@@ -1,0 +1,351 @@
+<title>Captain's Briefing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column. Ranked "needs you" list, then a dated activity log, then a ledger-style money sheet. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --fg: #14202e;
+  --muted: #566577;
+  --rule: #d6dce4;
+  --accent: #1f4f8f;
+  --crit: #b3261e;
+  --high: #b45309;
+  --med: #8a6d00;
+  --low: #566577;
+  --ok: #1b6b46;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151d; --surface: #16202b; --fg: #e4eaf1; --muted: #93a2b4; --rule: #2a3745;
+    --accent: #7fb0ec; --crit: #ff8a80; --high: #f5a95c; --med: #e0c04d; --low: #93a2b4; --ok: #62c796;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --fg: #e4eaf1; --muted: #93a2b4; --rule: #2a3745;
+  --accent: #7fb0ec; --crit: #ff8a80; --high: #f5a95c; --med: #e0c04d; --low: #93a2b4; --ok: #62c796;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.page { max-width: 760px; margin-inline: auto; padding-inline: 16px; padding-block: 28px 56px; display: flex; flex-direction: column; gap: 36px; }
+header { display: flex; flex-direction: column; gap: 4px; }
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.meta { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mono, .amt { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+h2 { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+section { min-width: 0; }
+ol, ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.item { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.item[data-sev="critical"] { border-left: 4px solid var(--crit); }
+.item[data-sev="high"] { border-left: 4px solid var(--high); }
+.item[data-sev="medium"] { border-left: 4px solid var(--med); }
+.item[data-sev="low"] { border-left: 4px solid var(--low); }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.detail { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.pill { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; border: 1px solid currentColor; border-radius: 3px; padding: 1px 6px; }
+.pill[data-sev="critical"] { color: var(--crit); }
+.pill[data-sev="high"] { color: var(--high); }
+.pill[data-sev="medium"] { color: var(--med); }
+.pill[data-sev="low"] { color: var(--low); }
+.tag { color: var(--muted); font-size: 0.8rem; }
+.count { font-family: var(--font-data); font-size: 0.85rem; color: var(--accent); }
+.amts { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.amt { font-size: 0.9rem; }
+.amt small { color: var(--muted); font-size: 0.75rem; }
+.blocked { color: var(--high); font-size: 0.85rem; }
+.when { color: var(--muted); font-size: 0.8rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.fig { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fig h3 { margin: 0; font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.fig .amt { font-size: 1.05rem; }
+#body:not([hidden]) { display: flex; flex-direction: column; gap: 36px; }
+.unavail { color: var(--high); font-size: 0.85rem; }
+.sub { margin: 22px 0 8px; font-size: 0.85rem; font-weight: 600; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 0.75rem; }
+td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+.ok { color: var(--ok); }
+.warn { color: var(--high); }
+.note { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; }
+.note.err { border-color: var(--crit); }
+.note p { margin: 0 0 6px; }
+.note p:last-child { margin: 0; }
+.empty { color: var(--muted); padding: 10px 0; }
+.stale { color: var(--high); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<main class="page" id="page">
+  <header>
+    <h1>Captain's Briefing</h1>
+    <div class="meta"><span id="biz"></span><span id="win"></span><span id="fresh" aria-live="polite"></span></div>
+  </header>
+  <div id="state" class="note" role="status">Loading the briefing...</div>
+  <div id="body" hidden></div>
+</main>
+
+<script>
+(function () {
+  var SERVER = "host:amoeba", TOOL = "briefing_get", INPUT = { since_days: 7 };
+  var NOT_CONNECTED = "Open this page in the Claude desktop app with Amoeba connected.";
+  var $ = function (id) { return document.getElementById(id); };
+  var stateEl = $("state"), bodyEl = $("body");
+  var storedAt = null, revalidating = false, hasData = false;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  // Amounts arrive as decimal strings with an ISO currency; always render the currency code.
+  function money(amount, currency) {
+    if (amount == null) return "Not computed (" + currency + ")";
+    var s = String(amount);
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: currency, currencyDisplay: "code" }).format(s);
+    } catch (e) {
+      return s + " " + currency;
+    }
+  }
+  function when(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function day(iso) {
+    // A bare YYYY-MM-DD is a business date, not an instant: new Date() would
+    // read it as UTC midnight and show the day before anywhere west of UTC.
+    var ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+    var d = ymd ? new Date(+ymd[1], +ymd[2] - 1, +ymd[3]) : new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function amountList(list) {
+    var box = el("div", "amts");
+    (list || []).forEach(function (a) {
+      var s = el("span", "amt", money(a.amount, a.currency));
+      if (a.count != null) s.appendChild(el("small", null, " (" + a.count + ")"));
+      box.appendChild(s);
+    });
+    return box;
+  }
+
+  function showState(text, isErr) {
+    stateEl.hidden = false;
+    stateEl.className = "note" + (isErr ? " err" : "");
+    stateEl.replaceChildren();
+    (Array.isArray(text) ? text : [text]).forEach(function (t) { stateEl.appendChild(el("p", null, t)); });
+  }
+  function clearData() {
+    hasData = false;
+    bodyEl.hidden = true;
+    bodyEl.replaceChildren();
+    $("biz").textContent = ""; $("win").textContent = ""; storedAt = null; renderFresh();
+  }
+
+  // Result may carry the briefing as payload, structuredContent, or JSON text.
+  function extract(result) {
+    var p = result && result.payload;
+    if (p && typeof p === "object" && !("needs_you" in p) && p.structuredContent) p = p.structuredContent;
+    if (!p || typeof p !== "object") p = result && result.structuredContent;
+    if ((!p || typeof p !== "object") && result && Array.isArray(result.content)) {
+      for (var i = 0; i < result.content.length; i++) {
+        var b = result.content[i];
+        if (b && b.type === "text") { try { p = JSON.parse(b.text); break; } catch (e) {} }
+      }
+    }
+    return p && typeof p === "object" ? p : null;
+  }
+
+  function renderNeeds(items) {
+    var sec = el("section"); sec.appendChild(el("h2", null, "What needs you"));
+    if (!items.length) { sec.appendChild(el("div", "empty", "Nothing is waiting on you.")); return sec; }
+    var ol = el("ol");
+    items.forEach(function (it) {
+      var li = el("li", "item"); li.dataset.sev = it.severity || "low";
+      var r = el("div", "row");
+      r.appendChild(el("span", "pill", it.severity || "low")).dataset.sev = it.severity || "low";
+      r.appendChild(el("span", "title", it.title));
+      if (it.count != null) r.appendChild(el("span", "count", "x" + it.count));
+      li.appendChild(r);
+      if (it.detail) li.appendChild(el("div", "detail", it.detail));
+      if (it.amounts && it.amounts.length) li.appendChild(amountList(it.amounts));
+      var foot = el("div", "row");
+      if (it.business_name) foot.appendChild(el("span", "tag", it.business_name));
+      if (it.oldest_at || it.oldest_on) foot.appendChild(el("span", "when", "Oldest " + (it.oldest_at ? when(it.oldest_at) : day(it.oldest_on))));
+      if (foot.childNodes.length) li.appendChild(foot);
+      if (it.actionable === false) li.appendChild(el("div", "blocked", it.blocked_reason ? "You cannot act on this: " + it.blocked_reason : "You cannot act on this."));
+      ol.appendChild(li);
+    });
+    sec.appendChild(ol); return sec;
+  }
+
+  function renderSince(items, win) {
+    var sec = el("section"); sec.appendChild(el("h2", null, "Last 7 days"));
+    if (win && win.from) sec.appendChild(el("div", "when", "From " + when(win.from) + (win.to ? " to " + when(win.to) : "")));
+    if (!items.length) { sec.appendChild(el("div", "empty", "Nothing new in this window.")); return sec; }
+    var ul = el("ul"); ul.style.marginTop = "10px";
+    items.forEach(function (it) {
+      var li = el("li", "item");
+      var r = el("div", "row");
+      r.appendChild(el("span", "title", it.title));
+      if (it.count != null) r.appendChild(el("span", "count", "x" + it.count));
+      if (it.at) r.appendChild(el("span", "when", when(it.at)));
+      li.appendChild(r);
+      if (it.detail) li.appendChild(el("div", "detail", it.detail));
+      if (it.amounts && it.amounts.length) li.appendChild(amountList(it.amounts));
+      if (it.business_name) li.appendChild(el("span", "tag", it.business_name));
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul); return sec;
+  }
+
+  function fig(label, f) {
+    var box = el("div", "fig"); box.appendChild(el("h3", null, label));
+    if (!f) { box.appendChild(el("div", "unavail", "Not reported.")); return box; }
+    if (f.available === false) box.appendChild(el("div", "unavail", "Unavailable: " + (f.unavailable_reason || "no reason given")));
+    else if (!f.amounts || !f.amounts.length) box.appendChild(el("div", "detail", "No amounts in any currency."));
+    else box.appendChild(amountList(f.amounts));
+    return box;
+  }
+
+  function tbl(head, rows) {
+    var wrap = el("div", "scroll"), t = el("table"), thead = el("thead"), hr = el("tr");
+    head.forEach(function (h, i) { var th = el("th", i ? "num" : null, h); hr.appendChild(th); });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tb = el("tbody");
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      r.forEach(function (c, i) {
+        var td = el("td", i ? "num" : null);
+        if (c && typeof c === "object") { td.textContent = c.text; if (c.cls) td.className += " " + c.cls; } else td.textContent = c == null ? "" : c;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); wrap.appendChild(t); return wrap;
+  }
+
+  function renderMoney(m) {
+    var sec = el("section"); sec.appendChild(el("h2", null, "Where the money stands"));
+    if (!m) { sec.appendChild(el("div", "empty", "No money figures were returned.")); return sec; }
+    sec.appendChild(el("div", "detail", "Each currency is shown on its own. Amoeba does not convert or add currencies together." + (m.base_currency ? " Base currency: " + m.base_currency + "." : "")));
+    var g = el("div", "grid"); g.style.marginTop = "10px";
+    g.appendChild(fig("Cash", m.cash));
+    g.appendChild(fig("Receivable outstanding", m.receivable_outstanding));
+    g.appendChild(fig("Receivable overdue", m.receivable_overdue));
+    g.appendChild(fig("Payable outstanding", m.payable_outstanding));
+    g.appendChild(fig("Payable overdue", m.payable_overdue));
+    sec.appendChild(g);
+
+    if (m.cash_accounts && m.cash_accounts.length) {
+      sec.appendChild(el("div", "sub", "Cash by account"));
+      sec.appendChild(tbl(["Account", "Ledger balance", "Statement"], m.cash_accounts.map(function (a) {
+        var st = !a.has_statement_data ? { text: "No statement data", cls: "warn" } : a.ties ? { text: "Ties to ledger", cls: "ok" } : { text: "Does not tie", cls: "warn" };
+        return [(a.account_name || "Account") + (a.bank_name ? " - " + a.bank_name : ""), a.ledger_balance == null ? { text: money(null, a.currency), cls: "warn" } : money(a.ledger_balance, a.currency), st];
+      })));
+    }
+    if (m.months && m.months.length) {
+      m.months.forEach(function (c) {
+        sec.appendChild(el("div", "sub", "This month against last, " + c.currency));
+        var t = c.this_month || {}, l = c.last_month || {};
+        sec.appendChild(tbl(["", "This month", "Last month"], [
+          ["Income", money(t.income, c.currency), money(l.income, c.currency)],
+          ["Expenses", money(t.expenses, c.currency), money(l.expenses, c.currency)],
+          ["Net profit", money(t.net_profit, c.currency), money(l.net_profit, c.currency)],
+          ["Posted lines", t.posted_lines, l.posted_lines]
+        ]));
+      });
+    }
+    return sec;
+  }
+
+  function render(p) {
+    var needs = Array.isArray(p.needs_you) ? p.needs_you : [];
+    var names = {};
+    needs.concat(p.since || []).forEach(function (i) { if (i.business_name) names[i.business_name] = 1; });
+    if (p.money && p.money.business_name) names[p.money.business_name] = 1;
+    $("biz").textContent = Object.keys(names).join(", ");
+    $("win").textContent = p.window && p.window.from ? "Window: " + day(p.window.from) + " to " + day(p.window.to) : "";
+    bodyEl.replaceChildren(renderNeeds(needs), renderSince(p.since || [], p.window), renderMoney(p.money));
+    bodyEl.hidden = false; stateEl.hidden = true; hasData = true;
+  }
+
+  function ago(ms) {
+    var s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (s < 45) return "just now";
+    var m = Math.round(s / 60);
+    if (m < 60) return m + " min ago";
+    var h = Math.round(m / 60);
+    return h < 24 ? h + " h ago" : Math.round(h / 24) + " d ago";
+  }
+  function renderFresh() {
+    var f = $("fresh");
+    f.replaceChildren();
+    if (storedAt == null) return;
+    var s = el("span", null, "Updated " + ago(storedAt) + (revalidating ? ", refreshing" : ""));
+    if (Date.now() - storedAt > 10 * 60 * 1000) s.className = "stale";
+    f.appendChild(s);
+  }
+  setInterval(renderFresh, 30000);
+
+  function errorText(err) {
+    var t = err && err.message ? String(err.message) : "";
+    var r = err && err.result;
+    if (r && Array.isArray(r.content)) {
+      var tx = r.content.filter(function (b) { return b && b.type === "text"; }).map(function (b) { return b.text; }).join(" ");
+      if (tx) t = tx;
+    }
+    return t || "The tool reported an error.";
+  }
+
+  function onError(err) {
+    var code = err && err.code;
+    if (code === "server_not_connected" || code === "not_granted" || code === "capability_disabled" || code === "capability_removed") {
+      clearData(); showState(NOT_CONNECTED, false); return;
+    }
+    if (code === "not_in_manifest" || code === "approval_required" || code === "consent_required" || code === "blocked_by_policy") {
+      clearData(); showState("Claude needs your permission before this page can read Amoeba. Allow the Amoeba connector for this page, then reload.", false); return;
+    }
+    if (code === "needs_reauth" || code === "selection_required" || code === "server_not_found") {
+      clearData(); showState("Amoeba needs attention in the Claude desktop app. Check that the amoeba server is connected, then reload this page.", true); return;
+    }
+    if (code === "tool_error") {
+      if (!hasData) showState(["The briefing tool reported an error.", errorText(err)], true);
+      else revalidating = false, renderFresh();
+      return;
+    }
+    // Transient: keep the last good data and say it may be old.
+    if (hasData) { revalidating = false; renderFresh(); return; }
+    showState(["Could not load the briefing.", (err && err.message) || "Unknown error."], true);
+  }
+
+  function onData(result) {
+    if (result && result.isError) { onError({ code: "tool_error", result: result, message: errorText({ result: result }) }); return; }
+    var p = extract(result);
+    if (!p) { if (!hasData) showState("The briefing came back in a form this page does not recognize.", true); return; }
+    storedAt = result.cache && typeof result.cache.storedAt === "number" ? result.cache.storedAt : Date.now();
+    revalidating = !!(result.cache && result.cache.revalidating);
+    render(p); renderFresh();
+  }
+
+  function start() {
+    if (!window.claude || !window.claude.use) { showState(NOT_CONNECTED, false); return; }
+    window.claude.use("mcp").then(function (mcp) {
+      if (!mcp) { showState(NOT_CONNECTED, false); return; }
+      mcp.watchTool(SERVER, TOOL, INPUT, function (ev) {
+        if (ev.type === "data") onData(ev.result); else onError(ev.error);
+      }, { refetchInterval: 60000 });
+    }, function () { showState(NOT_CONNECTED, false); });
+  }
+  start();
+})();
+</script>

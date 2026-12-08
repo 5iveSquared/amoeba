@@ -1,0 +1,9 @@
+* text=auto
+*.sh text eol=lf
+*.sql text eol=lf
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.md whitespace=-trailing-space,-blank-at-eof
+*.sql whitespace=-blank-at-eof
+*.py whitespace=-blank-at-eof
