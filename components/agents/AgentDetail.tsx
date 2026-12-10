@@ -215,8 +215,13 @@ function OverviewPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ceiling, setCeiling] = useState(agent.risk_ceiling);
-
-  useEffect(() => setCeiling(agent.risk_ceiling), [agent.risk_ceiling]);
+  // Follow the saved ceiling when it changes, without a mount-time effect that
+  // could overwrite a choice the user made before effects flushed.
+  const [savedCeiling, setSavedCeiling] = useState(agent.risk_ceiling);
+  if (savedCeiling !== agent.risk_ceiling) {
+    setSavedCeiling(agent.risk_ceiling);
+    setCeiling(agent.risk_ceiling);
+  }
 
   const paused = agent.status === "paused";
 

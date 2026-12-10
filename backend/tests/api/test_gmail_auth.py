@@ -35,6 +35,7 @@ from sqlalchemy.pool import NullPool
 from amoeba_api.core.config import Settings
 from amoeba_api.core.errors import ApplicationError
 from amoeba_api.services import deployment_settings, gmail_auth
+from amoeba_api.services import secrets as token_secrets
 from amoeba_api.services.gmail_auth import (
     _token_is_expiring,
     build_oauth_url,
@@ -1112,22 +1113,12 @@ def test_callback_rejects_missing_or_oversized_parameters(callback_client, param
 # and connecting Gmail failed with a 500 for every business — right after Google
 # had already approved the grant, so it looked like Google's fault.
 
-import pytest as _pytest
-from sqlalchemy import URL as _URL, text as _text
-from sqlalchemy.ext.asyncio import (
-    AsyncSession as _AsyncSession,
-    create_async_engine as _create_async_engine,
-)
-from sqlalchemy.pool import NullPool as _NullPool
-
-from amoeba_api.services import secrets as _token_secrets
-
 _GMAIL_BUSINESS = UUID("10000000-0000-0000-0000-000000000001")
 
 
 def _async_url_for(connection):
     parameters = connection.get_dsn_parameters()
-    return _URL.create(
+    return URL.create(
         "postgresql+asyncpg",
         username=parameters["user"],
         database=parameters["dbname"],
@@ -1135,7 +1126,7 @@ def _async_url_for(connection):
     )
 
 
-@_pytest.fixture()
+@pytest.fixture()
 async def real_session(clean_database):
     with clean_database.cursor() as cursor:
         cursor.execute(
@@ -1144,13 +1135,13 @@ async def real_session(clean_database):
             (_GMAIL_BUSINESS, "Gmail Test Co LLC", "Gmail Test Co", "gmail-test-co"),
         )
     clean_database.commit()
-    engine = _create_async_engine(_async_url_for(clean_database), poolclass=_NullPool)
-    async with _AsyncSession(engine) as session:
+    engine = create_async_engine(_async_url_for(clean_database), poolclass=NullPool)
+    async with AsyncSession(engine) as session:
         yield session
     await engine.dispose()
 
 
-@_pytest.mark.anyio
+@pytest.mark.anyio
 async def test_the_existing_refresh_token_guard_runs_against_the_real_schema(
     real_session, settings
 ) -> None:
@@ -1161,23 +1152,23 @@ async def test_the_existing_refresh_token_guard_runs_against_the_real_schema(
     OAuth callback in production.
     """
     result = await real_session.execute(
-        _text(
+        text(
             f"""
-            SELECT {_token_secrets.decrypt_token_sql("refresh_token_encrypted")}
+            SELECT {token_secrets.decrypt_token_sql("refresh_token_encrypted")}
             FROM amoeba.gmail_connections
             WHERE business_id = :business_id
             """
         ),
         {
             "business_id": _GMAIL_BUSINESS,
-            **_token_secrets.token_key_params(settings),
+            **token_secrets.token_key_params(settings),
         },
     )
     # No connection yet, so no row — the point is that the statement executes.
     assert result.scalar_one_or_none() is None
 
 
-@_pytest.mark.anyio
+@pytest.mark.anyio
 async def test_a_stored_refresh_token_reads_back_through_the_guard(
     real_session, settings
 ) -> None:
@@ -1190,25 +1181,25 @@ async def test_a_stored_refresh_token_reads_back_through_the_guard(
         "business_id": _GMAIL_BUSINESS,
         "address": "hello@example.com",
         "refresh_token": "1//0gRefreshTokenValue",
-        **_token_secrets.token_key_params(settings),
+        **token_secrets.token_key_params(settings),
     }
     await real_session.execute(
-        _text(f"""
+        text(f"""
             INSERT INTO amoeba.gmail_connections
                 (business_id, gmail_address, refresh_token_encrypted, status)
             VALUES (:business_id, :address,
-                    {_token_secrets.encrypt_token_sql("refresh_token")}, 'active')
+                    {token_secrets.encrypt_token_sql("refresh_token")}, 'active')
         """),
         params,
     )
 
     stored = (
         await real_session.execute(
-            _text(f"""
-                SELECT {_token_secrets.decrypt_token_sql("refresh_token_encrypted")}
+            text(f"""
+                SELECT {token_secrets.decrypt_token_sql("refresh_token_encrypted")}
                 FROM amoeba.gmail_connections WHERE business_id = :business_id
             """),
-            {"business_id": _GMAIL_BUSINESS, **_token_secrets.token_key_params(settings)},
+            {"business_id": _GMAIL_BUSINESS, **token_secrets.token_key_params(settings)},
         )
     ).scalar_one()
 

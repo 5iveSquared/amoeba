@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Activity, AlertTriangle, BarChart3, Bell, BookOpen, Bot, Box, Building2, CalendarRange, CircleDollarSign, ClipboardList, FileText, HelpCircle, Home, Inbox, KeyRound, Landmark, Link2, ListChecks, Network, Plug, Receipt, RefreshCw, Scale, ScrollText, Settings, ShieldCheck, ShoppingCart, UserRound, Workflow, Wrench, type LucideIcon } from "lucide-react";
 import { useApiClient, type AmoebaApiClient } from "@/components/ApiClientProvider";
@@ -321,6 +321,11 @@ export default function AmoebaApp({
   const businesses = useMemo(() => memberships?.map(({ business }) => business) ?? [], [memberships]);
   const queryIsAuthorized = queryBusinessId === "all" || businesses.some((business) => business.id === queryBusinessId);
   const selectedBusinessId = queryIsAuthorized ? queryBusinessId : "all";
+  // A business switch the URL has not caught up with yet: `from` is the query
+  // value when the user switched. Until the query moves off it, the normalizer
+  // below must not act, or an effect queued before the switch would rewrite
+  // the URL from stale params and undo the user's choice.
+  const pendingSwitch = useRef<{ from: string } | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -347,6 +352,10 @@ export default function AmoebaApp({
 
   useEffect(() => {
     if (!memberships) return;
+    if (pendingSwitch.current) {
+      if (pendingSwitch.current.from === queryBusinessId) return;
+      pendingSwitch.current = null;
+    }
     const authorized = queryBusinessId === "all" || memberships.some(({ business }) => business.id === queryBusinessId);
     const normalizedBusinessId = authorized ? queryBusinessId : "all";
     if (!searchParams.has("business_id") || normalizedBusinessId !== queryBusinessId) {
@@ -412,6 +421,7 @@ export default function AmoebaApp({
   }
 
   function switchBusiness(businessId: string) {
+    if (businessId !== queryBusinessId) pendingSwitch.current = { from: queryBusinessId };
     setHome(null);
     setInvoices(null);
     router.replace(`${routeFor(activeView)}?business_id=${encodeURIComponent(businessId)}`);

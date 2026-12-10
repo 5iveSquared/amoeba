@@ -17,10 +17,10 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import URL, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from amoeba_api.core.config import Settings
 from amoeba_api.services import secrets as token_secrets
 
 
@@ -158,7 +158,7 @@ async def test_the_old_key_no_longer_opens_anything(seeded) -> None:
     """Rotation has to actually retire the old key, not merely add a new one."""
     await _rotate(seeded)
 
-    with pytest.raises(Exception):
+    with pytest.raises(DBAPIError):
         await seeded.execute(text("""
             SELECT extensions.pgp_sym_decrypt(api_key_encrypted, :key)
             FROM amoeba.stripe_connections WHERE business_id = :bid
