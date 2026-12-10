@@ -42,4 +42,5 @@ def test_plugin_has_no_mcp_json():
 def test_plugin_manifest_name():
     manifest = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())
     assert manifest["name"] == "amoeba"
-    assert "license" not in manifest
+    # The plugin is MIT (see plugins/amoeba/LICENSE); the rest of Amoeba is AGPL-3.0.
+    assert manifest["license"] == "MIT"
