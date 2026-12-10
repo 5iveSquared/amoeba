@@ -477,7 +477,7 @@ async def test_errors_retry_with_backoff_then_fail(factory, monkeypatch) -> None
 
     # Exponential: each wait roughly doubles the last.
     for expected, actual in zip(
-        (agent_tasks.retry_delay(n) for n in range(1, agent_tasks.MAX_ATTEMPTS)), delays
+        (agent_tasks.retry_delay(n) for n in range(1, agent_tasks.MAX_ATTEMPTS)), delays, strict=True
     ):
         assert expected - timedelta(seconds=5) <= actual <= expected + timedelta(seconds=5)
     assert delays[1] > delays[0] * 1.9

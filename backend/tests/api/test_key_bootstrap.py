@@ -15,8 +15,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from pydantic import SecretStr
-from sqlalchemy import URL, text
+from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 

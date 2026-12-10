@@ -259,7 +259,7 @@ def test_bootstrap_uat_requires_exactly_one_active_profile_with_auth_identity(
 
 
 def test_bootstrap_uat_removes_extra_operator_permission_grants(clean_database):
-    owner_id = _insert_uat_operator(clean_database)
+    _insert_uat_operator(clean_database)
     _seed_uat_permissions(clean_database)
     extra_permission_id = uuid4()
     with clean_database:

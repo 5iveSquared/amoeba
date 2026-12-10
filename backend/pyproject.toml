@@ -62,6 +62,9 @@ ignore = [
 "**/endpoints/invoices.py" = ["F401"]
 "**/endpoints/orders.py" = ["F401"]
 "**/endpoints/vendor_bills.py" = ["F401"]
+# Imports pytest fixtures from sibling modules; each test parameter named after
+# one is a fixture request, not a redefinition.
+"tests/api/test_orders.py" = ["F811"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
